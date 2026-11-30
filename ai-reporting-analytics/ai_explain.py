@@ -4,7 +4,23 @@ import os
 import urllib.request
 
 
+_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def _m(month):
+    """'2026-06' -> 'Jun 2026'"""
+    return f"{_MON[int(month[5:7]) - 1]} {month[:4]}"
+
+
 def _rule_based(kind, data):
+    if kind == "summary" and not data.get("has_expenses", True):
+        return (f"Total invoiced revenue was Rs {data['revenue']:,} across {data['invoices']} invoices. "
+                f"Rs {data['unpaid']:,} is still unpaid, so collecting it should be a priority.")
+    if kind == "monthly" and not any(r["expenses"] for r in data):
+        best = max(data, key=lambda r: r["revenue"])
+        worst = min(data, key=lambda r: r["revenue"])
+        return (f"The highest revenue was in {_m(best['month'])} (Rs {int(best['revenue']):,}) and the lowest "
+                f"in {_m(worst['month'])} (Rs {int(worst['revenue']):,}).")
     if kind == "summary":
         s = data
         word = "profit" if s["profit"] >= 0 else "loss"
@@ -16,8 +32,8 @@ def _rule_based(kind, data):
         worst = min(data, key=lambda r: r["profit"])
         first, last = data[0]["revenue"], data[-1]["revenue"]
         ch = (last - first) / first * 100 if first else 0
-        return (f"The highest profit was in {best['month']} (Rs {int(best['profit']):,}) and the lowest "
-                f"in {worst['month']} (Rs {int(worst['profit']):,}). From the first month to the last, "
+        return (f"The highest profit was in {_m(best['month'])} (Rs {int(best['profit']):,}) and the lowest "
+                f"in {_m(worst['month'])} (Rs {int(worst['profit']):,}). From the first month to the last, "
                 f"revenue changed by {ch:+.1f}%.")
     if kind == "expenses":
         total = sum(r["total"] for r in data)
@@ -35,18 +51,22 @@ def _rule_based(kind, data):
         f = data["forecast"]
         d = "growing" if data["monthly_change"] >= 0 else "falling"
         return (f"Revenue has been {d} by about Rs {abs(data['monthly_change']):,} per month. "
-                f"The estimate for {f[0]['month']} is Rs {f[0]['revenue']:,}. "
+                f"The estimate for {_m(f[0]['month'])} is Rs {f[0]['revenue']:,}. "
                 f"This is only an estimate, not a guarantee.")
     return ""
 
 
-def explain(kind, data):
+def _cur(text, currency):
+    return text.replace("Rs ", f"{currency} ") if currency != "Rs" else text
+
+
+def explain(kind, data, currency="Rs"):
     key = os.environ.get("ANTHROPIC_API_KEY")
     if not key:
-        return {"text": _rule_based(kind, data), "source": "rule-based"}
+        return {"text": _cur(_rule_based(kind, data), currency), "source": "rule-based"}
     try:
         prompt = ("You are a business analyst. In 2-3 simple sentences, explain these "
-                  f"{kind} numbers for a small business owner. Use plain language, no markdown.\n"
+                  f"{kind} numbers for a small business owner (currency: {currency}). Use plain language, no markdown.\n"
                   + json.dumps(data, default=str))
         body = json.dumps({"model": "claude-sonnet-4-6", "max_tokens": 300,
                            "messages": [{"role": "user", "content": prompt}]}).encode()
@@ -56,4 +76,4 @@ def explain(kind, data):
             out = json.load(r)
         return {"text": out["content"][0]["text"], "source": "claude"}
     except Exception:
-        return {"text": _rule_based(kind, data), "source": "rule-based (API failed)"}
+        return {"text": _cur(_rule_based(kind, data), currency), "source": "rule-based (API failed)"}
