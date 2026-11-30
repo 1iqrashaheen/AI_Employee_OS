@@ -57,6 +57,16 @@ Differences I found and what I did about them:
 | User list is admin/manager only, but `/users/directory` works for every role | Assignee dropdown uses `/users/directory` |
 | Members can delete only tasks they created | Backend's `403` message is shown as it is |
 
+## Joining up with the other modules (added 2026-11-30)
+
+**Meeting action items.** The Meeting Assistant's README says each action item should map to a task, with the owner as assignee and the deadline as due date, and the backend design says action items "can become tasks". Sent directly to `POST /tasks` they would be rejected, because `owner` is a name and `deadline` has no time or zone. So this module takes the meeting reply and converts it. Choices I made, which the team can change:
+
+- An owner who matches no user, or several, is **not guessed**: the task is unassigned and the name is written in the description.
+- A date-only deadline means the end of that day (23:59) in Pakistan time.
+- The same title and due date is treated as the same task, so a second import adds nothing.
+
+**Team frontend.** A browser blocks calls from the dashboard's address unless this module allows it, so I added an allow-list (CORS) with the same default addresses as the shared backend.
+
 ## Extra endpoints (not in Hadeed's list)
 
 `GET /tasks/reminders` and `GET /tasks/progress` are specific to this module and are not in the shared backend. In backend mode this module computes them from the backend's tasks. For the final application either keep this module next to the backend or move `service.get_reminders` and `service.progress_summary` into it (they only need a task list and the time).
@@ -64,6 +74,7 @@ Differences I found and what I did about them:
 ## Limitations and future work
 
 - Reminders appear in the app only. No email, WhatsApp or push notification is sent.
+- Reminders are rule-based. The "AI reminders" in the project brief is not built (future work), and neither are recurring tasks.
 - Tasks are in memory by default. `TASK_MANAGER_FILE` keeps them in a JSON file between restarts, but this is for demos only (one server, no sharing); the shared database replaces it.
 - In standalone mode the assignees are four sample people and there is no login. In backend mode the people, login and company come from the shared backend.
 - In standalone mode `customer_id` and `record_id` are accepted but not checked (customers and records live in the shared backend, which does check them in backend mode).

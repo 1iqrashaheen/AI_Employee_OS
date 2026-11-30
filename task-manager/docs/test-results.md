@@ -1,6 +1,6 @@
 # Test results
 
-Last run: 2026-11-25, Python 3.12, FastAPI, pytest (`pytest -v` from the `task-manager/` folder).
+Last run: 2026-11-30, Python 3.12, FastAPI, pytest (`pytest -v` from the `task-manager/` folder).
 The tests use a fixed clock (2026-11-18 12:00 UTC), so they give the same result at any time.
 
 | Area | File | What is checked |
@@ -8,6 +8,7 @@ The tests use a fixed clock (2026-11-18 12:00 UTC), so they give the same result
 | Create, edit, assign, complete, delete, filter, sort, paging | `tests/test_tasks.py` | Required title, allowed values, dates need a time zone, unknown fields rejected, empty edit rejected, reminder not after due date, unknown assignee rejected, `completed_at` set/cleared, soft delete, repeated filters, priority order, error shape |
 | Reminders and progress | `tests/test_reminders.py` | Overdue / due soon / reminder-time kinds, order, window, completed-percent |
 | Saving to a file | `tests/test_persistence.py` | Tasks, edits and deletes survive a restart; samples added once; clear error for a corrupt file |
+| Meeting action items and CORS | `tests/test_action_items.py` | Owner name and date mapping, no guessing, no duplicates, failures reported, both modes; only listed frontend addresses allowed |
 | Backend mode | `tests/test_backend_mode.py` | Login and every task call passed to the shared backend with the caller's token only; backend errors passed through unchanged; reminders and progress worked out from all pages of the backend's tasks; clear errors when the backend is down or answers badly |
 
 ## Result: unit and API tests
@@ -18,8 +19,31 @@ platform darwin -- Python 3.12.14, pytest-9.2.0, pluggy-1.7.0 -- python3.12
 cachedir: .pytest_cache
 rootdir: task-manager
 plugins: anyio-4.16.0
-collecting ... collected 74 items
+collecting ... collected 97 items
 
+tests/test_action_items.py::test_the_meeting_assistants_reply_can_be_sent_as_it_is PASSED
+tests/test_action_items.py::test_owner_name_becomes_the_assignee_and_date_becomes_end_of_that_day PASSED
+tests/test_action_items.py::test_unknown_owner_is_left_unassigned_and_the_name_is_kept PASSED
+tests/test_action_items.py::test_items_without_owner_or_deadline_are_accepted PASSED
+tests/test_action_items.py::test_a_first_name_shared_by_two_people_is_not_guessed PASSED
+tests/test_action_items.py::test_a_deadline_that_is_not_a_date_is_reported_not_invented[next Friday] PASSED
+tests/test_action_items.py::test_a_deadline_that_is_not_a_date_is_reported_not_invented[2026-02-30] PASSED
+tests/test_action_items.py::test_a_deadline_that_is_not_a_date_is_reported_not_invented[20-11-2026] PASSED
+tests/test_action_items.py::test_importing_the_same_meeting_twice_does_not_double_the_tasks PASSED
+tests/test_action_items.py::test_repeated_item_inside_one_meeting_is_created_once PASSED
+tests/test_action_items.py::test_empty_item_is_reported_and_the_others_still_created PASSED
+tests/test_action_items.py::test_long_text_is_shortened_for_the_title_and_kept_in_full PASSED
+tests/test_action_items.py::test_bad_import_requests_are_rejected[body0] PASSED
+tests/test_action_items.py::test_bad_import_requests_are_rejected[body1] PASSED
+tests/test_action_items.py::test_bad_import_requests_are_rejected[body2] PASSED
+tests/test_action_items.py::test_wrong_time_zone_setting_stops_the_app PASSED
+tests/test_action_items.py::test_import_creates_the_tasks_in_the_shared_backend PASSED
+tests/test_action_items.py::test_import_needs_a_login_and_creates_nothing_without_it PASSED
+tests/test_action_items.py::test_an_item_the_backend_refuses_is_reported_and_the_rest_are_created PASSED
+tests/test_action_items.py::test_team_frontend_addresses_are_allowed[http://localhost:3000] PASSED
+tests/test_action_items.py::test_team_frontend_addresses_are_allowed[http://localhost:5173] PASSED
+tests/test_action_items.py::test_other_websites_are_not_allowed PASSED
+tests/test_action_items.py::test_allowed_addresses_can_be_changed PASSED
 tests/test_backend_mode.py::test_health_says_which_mode PASSED
 tests/test_backend_mode.py::test_login_is_passed_to_the_backend PASSED
 tests/test_backend_mode.py::test_wrong_password_error_is_passed_through_unchanged PASSED
@@ -95,7 +119,7 @@ tests/test_tasks.py::test_assignees_endpoint PASSED
 tests/test_tasks.py::test_unknown_route_uses_standard_error_shape PASSED
 tests/test_tasks.py::test_sample_data_seeds_every_state PASSED
 
-============================== 74 passed in 0.57s ==============================
+============================== 97 passed in 0.70s ==============================
 ```
 
 The backend-mode tests use a fake backend that answers in the same shapes as Hadeed's real tasks API. To check they can fail, I removed the line that passes the token on: 12 of the 22 backend-mode tests failed, and all passed again once it was restored.
@@ -139,6 +163,35 @@ How this was run, and what it does not prove:
 - There is no Docker or PostgreSQL on this computer, so the backend ran on a **SQLite** database instead of PostgreSQL. Two stand-ins were needed, both only in a throw-away launcher outside the repository: SQLite had no PostgreSQL-only column types for the customers table, and SQLite returns dates without a time zone, so loaded dates were marked as UTC (PostgreSQL does this itself). The backend's own code was not changed.
 - The run found one real difference that the fake backend could not: the backend's `sort=priority` puts **low first** (`-priority` puts urgent first). The task manager had it the other way round, so the page's Priority sort would have been upside down in backend mode. Fixed in the task manager and its tests, then the run above was repeated.
 - Not yet tried: the same run on PostgreSQL, and any module other than the task manager talking to the backend.
+
+## Result: meeting import and CORS against the team's backend (2026-11-30)
+
+Backend from the `integration` branch (commit a295605), again on SQLite with the same two stand-ins as above.
+
+```
+PASS  sign in through the task manager
+PASS  /auth/me gives the company name (Iqra's assistant reads it)
+PASS  import without login -> 401
+PASS  meeting action items created in the real backend
+PASS  owner 'Sara' assigned to the backend user
+PASS  deadline stored as 23:59 Pakistan time
+PASS  unknown owner left unassigned and reported
+PASS  importing again creates nothing
+PASS  the backend itself lists exactly 3 tasks
+PASS  progress counts them
+PASS  team frontend (localhost:3000) may call reminders
+PASS  reminders with the frontend's origin and token
+
+12/12 checks passed
+```
+
+On that branch the backend does not start from a clean install: `app/services/crm_ai_service.py` imports `google.genai`, but `google-genai` is not in `ai-employee-os-backend/requirements.txt`. It was installed by hand for this run; the code was not changed.
+
+## Other checks (2026-11-30)
+
+- Iqra's Executive Assistant: its own client and payload builder created a task in this module (standalone).
+- Hosted backend (`ai-employee-os-hrtf.onrender.com`): healthy, and a call through this module without a login got its `401 AUTH_REQUIRED`. **Not tried with an account**, so the hosted PostgreSQL database is still untested with this module.
+- Web page import box (standalone): invalid JSON message, audio-style reply accepted, warnings shown, second import adds nothing, HTML in a title stays plain text.
 
 ## Checked by hand in the web page (browser, backend mode)
 

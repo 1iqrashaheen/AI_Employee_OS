@@ -18,16 +18,21 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import backend, service
+from .action_items import ImportRequest, Planned, parse_utc_offset, plan_import
 from .schemas import ListFilters, TaskCreate, TaskUpdate, TaskPriority, TaskStatus
 from .backend import BackendClient
 from .store import AppError, JsonFileTaskStore, TaskStore, seed_sample_data
 
 STATIC_DIR = Path(__file__).parent / "static"
+# The team frontend's development addresses, the same defaults as the shared backend.
+DEFAULT_CORS_ORIGINS = ("http://localhost:3000", "http://localhost:5173")
+DEFAULT_UTC_OFFSET = "+05:00"  # Pakistan: used for deadlines that are only a date
 
 
 def _utcnow() -> datetime:
@@ -48,11 +53,22 @@ def _error(status: int, code: str, message: str, errors=None) -> JSONResponse:
     )
 
 
+def _import_response(planned: List[Planned], created: list, failed: list) -> JSONResponse:
+    """One answer for an import: what was created, skipped and not created, and why."""
+    skipped = [{"title": p.title, "reason": p.skip_reason} for p in planned if p.skip_reason]
+    failed = [{"title": p.title, "reason": p.fail_reason} for p in planned if p.fail_reason] + failed
+    message = f"Created {len(created)} task(s), skipped {len(skipped)}, not created {len(failed)}"
+    return JSONResponse(status_code=201 if created else 200, content=_ok(
+        message, {"created": created, "skipped": skipped, "failed": failed}))
+
+
 def create_app(
     store: Optional[TaskStore] = None,
     now_fn: Callable[[], datetime] = _utcnow,
     seed: bool = False,
     backend_client: Optional[BackendClient] = None,
+    cors_origins: Optional[List[str]] = None,
+    utc_offset: str = DEFAULT_UTC_OFFSET,
 ) -> FastAPI:
     """Build the app. Tests pass their own store and clock; seed=True adds sample tasks.
 
@@ -60,6 +76,15 @@ def create_app(
     app = FastAPI(title="AI Employee OS - Task Manager", version="0.1.0")
     app.state.store = store or TaskStore()
     app.state.now_fn = now_fn
+    zone = parse_utc_offset(utc_offset)
+    # Lets the team frontend (another address) call this module from the browser.
+    # Only the listed addresses are allowed; the login token travels in a header, not a cookie.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(DEFAULT_CORS_ORIGINS if cors_origins is None else cors_origins),
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
     if seed and backend_client is None and not app.state.store.all():  # never add samples on top of saved tasks
         seed_sample_data(app.state.store, now_fn())
 
@@ -106,7 +131,7 @@ def create_app(
         return _ok("OK", {"status": "healthy", "mode": "standalone" if backend_client is None else "backend"})
 
     if backend_client is not None:
-        _add_backend_routes(app, api, backend_client, get_now)
+        _add_backend_routes(app, api, backend_client, get_now, zone)
         _add_web_page(app)
         return app
 
@@ -171,6 +196,24 @@ def create_app(
         task = service.create_task(store, body, now)
         return _ok("Task created successfully", service.to_view(task, store, now).model_dump(mode="json"))
 
+    @app.post(f"{api}/tasks/from-action-items", tags=["Tasks"])
+    def import_action_items(
+        body: ImportRequest,
+        store: TaskStore = Depends(get_store),
+        now: datetime = Depends(get_now),
+    ):
+        """Create tasks from the Meeting Assistant's `action_items`."""
+        planned = plan_import(body, store.assignees, store.all(), zone)
+        created, failed = [], []
+        for item in (p for p in planned if p.create):
+            try:
+                task = service.create_task(store, item.create, now)
+            except AppError as exc:
+                failed.append({"title": item.title, "reason": exc.message})
+                continue
+            created.append({**service.to_view(task, store, now).model_dump(mode="json"), "warnings": item.warnings})
+        return _import_response(planned, created, failed)
+
     @app.get(api + "/tasks/{task_id}", tags=["Tasks"])
     def get_task(task_id: UUID, store: TaskStore = Depends(get_store), now: datetime = Depends(get_now)):
         task = service.get_task(store, task_id)
@@ -205,7 +248,7 @@ def _add_web_page(app: FastAPI) -> None:
         return FileResponse(STATIC_DIR / "index.html")
 
 
-def _add_backend_routes(app: FastAPI, api: str, client: BackendClient, get_now) -> None:
+def _add_backend_routes(app: FastAPI, api: str, client: BackendClient, get_now, zone) -> None:
     """Routes for backend mode. The caller's own token is passed on; nothing is stored here."""
 
     def auth_of(request: Request) -> Optional[str]:
@@ -249,6 +292,29 @@ def _add_backend_routes(app: FastAPI, api: str, client: BackendClient, get_now) 
     async def create_task(request: Request):
         return await client.forward(request, "/tasks")
 
+    @app.post(f"{api}/tasks/from-action-items", tags=["Tasks"])
+    async def import_action_items(request: Request, body: ImportRequest):
+        """Create tasks in the shared backend from the Meeting Assistant's `action_items`."""
+        auth = auth_of(request)
+        store = await backend.load_store(client, auth)  # also stops here if the token is not accepted
+        # owners are matched to ACTIVE users only: the backend refuses to assign anyone else
+        people = [backend.assignee_from_backend(p) for p in await client.get_all_pages("/users/directory", auth)]
+        planned = plan_import(body, people, store.all(), zone)
+        created, failed = [], []
+        for item in (p for p in planned if p.create):
+            try:
+                status, answer = await client.post_json(
+                    "/tasks", auth, item.create.model_dump_json(exclude_none=True))
+            except AppError as exc:  # the backend stopped answering part-way: report it, do not hide it
+                failed.append({"title": item.title, "reason": f"{exc.message}. Check the task list before retrying."})
+                continue
+            if status == 201 and answer.get("data"):
+                created.append({**answer["data"], "warnings": item.warnings})
+            else:
+                detail = "; ".join(f"{e['field']}: {e['message']}" for e in answer.get("errors") or [])
+                failed.append({"title": item.title, "reason": detail or answer.get("message") or f"HTTP {status}"})
+        return _import_response(planned, created, failed)
+
     @app.get(api + "/tasks/{task_id}", tags=["Tasks"])
     async def get_task(request: Request, task_id: UUID):
         return await client.forward(request, f"/tasks/{task_id}")
@@ -265,10 +331,15 @@ def _add_backend_routes(app: FastAPI, api: str, client: BackendClient, get_now) 
 # `uvicorn app.main:app` starts with sample tasks unless TASK_MANAGER_SEED=0.
 # Set TASK_MANAGER_FILE=tasks.json to keep tasks between restarts.
 # Set TASK_BACKEND_URL=http://127.0.0.1:8000/api/v1 to use the shared backend instead.
+# TASK_CORS_ORIGINS=https://a.example,https://b.example   frontend addresses allowed to call this module
+# TASK_UTC_OFFSET=+05:00                                  time zone for meeting deadlines
 _data_file = os.getenv("TASK_MANAGER_FILE")
 _backend_url = os.getenv("TASK_BACKEND_URL")
+_origins = os.getenv("TASK_CORS_ORIGINS")
 app = create_app(
     store=JsonFileTaskStore(_data_file) if _data_file else None,
     seed=os.getenv("TASK_MANAGER_SEED", "1") == "1",
     backend_client=BackendClient(_backend_url) if _backend_url else None,
+    cors_origins=[o.strip().rstrip("/") for o in _origins.split(",") if o.strip()] if _origins else None,
+    utc_offset=os.getenv("TASK_UTC_OFFSET", DEFAULT_UTC_OFFSET),
 )

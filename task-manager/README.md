@@ -59,6 +59,35 @@ What happens in this mode:
 If the backend is not running, the page shows "The shared backend could not be reached" (error code `BACKEND_UNAVAILABLE`).
 Sign-out forgets the token in this browser; an expired token sends you back to the sign-in form.
 
+## Meeting action items to tasks
+
+`POST /api/v1/tasks/from-action-items` takes the Meeting Assistant's reply as it is
+(`{"action_items": [{"task", "owner", "deadline"}]}`, optional `meeting_title`). In the web page, open
+**Import meeting action items** and paste the reply.
+
+| From the meeting | In the task |
+|---|---|
+| `task` | title (shortened at 200 characters, full text kept in the description) |
+| `owner` (a name) | assignee, matched by full name, or by first name if only one user has it; otherwise unassigned and the name is kept in the description |
+| `deadline` (`YYYY-MM-DD`) | due 23:59 that day, Pakistan time (change with `TASK_UTC_OFFSET`) |
+
+An item with the same title and due date as an existing task is skipped. The answer lists what was
+created, skipped and not created, with the reason. Up to 100 items. Works in both modes.
+
+## Settings
+
+All optional, set as environment variables.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `TASK_BACKEND_URL` | use the shared backend | not set (standalone) |
+| `TASK_CORS_ORIGINS` | frontend addresses allowed to call this module, comma-separated | `http://localhost:3000,http://localhost:5173` |
+| `TASK_UTC_OFFSET` | time zone for meeting deadlines | `+05:00` |
+| `TASK_MANAGER_FILE` | standalone: save tasks to this file | not set (memory) |
+| `TASK_MANAGER_SEED` | standalone: `0` starts without sample tasks | `1` |
+
+On a server, start with `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+
 ## Run the tests
 
 ```bash
@@ -66,9 +95,10 @@ pytest -v
 ```
 
 Tests use a fixed clock and an empty store, so they give the same result at any time of day.
-Latest result (74 passed) and what each test file covers: [docs/test-results.md](docs/test-results.md).
+Latest result (97 passed) and what each test file covers: [docs/test-results.md](docs/test-results.md).
 
 Other modules that want to create tasks (workflow, meeting assistant, executive assistant): [docs/integration.md](docs/integration.md).
+Building the dashboard's Tasks page: [docs/frontend.md](docs/frontend.md).
 
 ## What you can do in the web page
 
@@ -93,6 +123,7 @@ errors use `{ "success": false, "message", "code", "errors": [{ "field", "messag
 | GET | `/assignees` | Sample people tasks can be assigned to |
 | GET | `/tasks` | List. Filters: `status`, `priority` (repeat for several, e.g. `?status=todo&status=in_progress`), `assignee_id`, `customer_id`, `due_before`, `due_after`, `overdue=true`, `search`. Also `sort` (e.g. `due_date`, `-created_at`, `priority`), `page`, `limit` (1-100) |
 | POST | `/tasks` | Create (`title` required) |
+| POST | `/tasks/from-action-items` | Create tasks from meeting action items (see above) |
 | GET | `/tasks/{id}` | Get one |
 | PATCH | `/tasks/{id}` | Change only the fields you send (at least one). `status: "done"` sets `completed_at`; `null` clears a date |
 | DELETE | `/tasks/{id}` | Delete (soft: hidden, not erased) |
@@ -121,12 +152,13 @@ task-manager/
 ├── app/
 │   ├── main.py        # FastAPI routes and error handling (both modes)
 │   ├── backend.py     # backend mode: talks to the shared backend
+│   ├── action_items.py # meeting action items -> tasks
 │   ├── service.py     # the rules: complete, filter, reminders, progress
 │   ├── store.py       # where tasks are kept (memory or JSON file) + sample data
 │   ├── schemas.py     # request/response shapes and validation
 │   └── static/index.html   # the web page
 ├── tests/             # pytest tests
-└── docs/              # research.md, test-results.md, integration.md
+└── docs/              # research.md, test-results.md, integration.md, frontend.md
 ```
 
 ## Joining the final application
@@ -142,6 +174,8 @@ The web page here is a working demonstration; Saud's frontend can call the same 
 ## Limitations
 
 - Reminders show inside the app only; no email, WhatsApp or push message is sent.
+- Reminders follow fixed rules (overdue, due within 24 hours, reminder time reached). The project brief's "AI reminders" is **not** built; it is future work.
+- Recurring tasks are not supported.
 - In standalone mode tasks are kept in memory and lost when the server restarts. `TASK_MANAGER_FILE` saves them to a JSON file instead (one server only; not a replacement for the shared database).
 - In standalone mode the assignees are four sample people and there is no login.
 - In backend mode reminders and progress read all of the user's tasks from the backend on every request (up to 5,000). That is fine for a demo; a large company would need these two numbers computed by the backend's database.

@@ -79,6 +79,11 @@ class BackendClient:
                            body.get("errors") or [])
         return body
 
+    async def post_json(self, path: str, authorization: Optional[str], payload: str) -> Tuple[int, Dict[str, Any]]:
+        """POST a JSON text and return (status, body); the caller decides what an error means."""
+        return await self._send("POST", path, authorization=authorization,
+                                content=payload.encode("utf-8"), content_type="application/json")
+
     async def get_all_pages(self, path: str, authorization: Optional[str]) -> List[Dict[str, Any]]:
         rows: List[Dict[str, Any]] = []
         for page in range(1, MAX_PAGES + 1):

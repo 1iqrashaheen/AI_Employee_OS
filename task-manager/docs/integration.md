@@ -72,6 +72,29 @@ res.raise_for_status()          # do not ignore failures
 task_id = res.json()["data"]["id"]
 ```
 
+## Meeting Assistant: send the whole result
+
+No mapping is needed on the meeting side. Send the reply of `/meetings/summarize` (or the `result` object
+of `/meetings/summarize-audio`) to this module:
+
+```python
+res = httpx.post("http://localhost:8001/api/v1/tasks/from-action-items",
+                 json={**meeting_result, "meeting_title": "Weekly sales"})
+res.raise_for_status()
+for item in res.json()["data"]["failed"]:
+    print("Not created:", item["title"], item["reason"])
+```
+
+Owner names become assignees and dates become due dates; the rules are in the [README](../README.md#meeting-action-items-to-tasks).
+This endpoint is provided by this module, not by the shared backend, so in backend mode call it here with the token.
+
+## Checked with teammates' code
+
+| Module | Checked | Result |
+|---|---|---|
+| AI Executive Assistant (`iqra/ai-executive-assistant`) | Ran its own `TaskManager` client and payload builder against this module (standalone) | Task created, ID returned, `source` is `ai_agent`. No change needed |
+| Meeting Assistant (`meeting-assistant`) | Sent the example reply format from its README | Created as described above. Its code was not run (needs a Gemini key) |
+
 ## Other calls that may help
 
 | Need | Call |

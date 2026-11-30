@@ -139,6 +139,17 @@
     </form>
   </section>
 
+  <details class="card" id="import-card">
+    <summary style="cursor:pointer;font-weight:600">Import meeting action items</summary>
+    <p class="sub" style="margin:8px 0">Paste the Meeting Assistant's result (JSON with <code>action_items</code>).</p>
+    <label for="i-meeting">Meeting name (optional)</label><input id="i-meeting" maxlength="200">
+    <label for="i-json" style="margin-top:8px">Result</label>
+    <textarea id="i-json" rows="6" placeholder='{"action_items": [{"task": "Send the quotation", "owner": "Sara", "deadline": "2026-12-04"}]}'></textarea>
+    <div class="err" id="import-error" role="alert"></div>
+    <button class="primary" type="button" id="i-run">Create tasks</button>
+    <div id="import-result" role="status"></div>
+  </details>
+
   <section class="card" aria-label="Tasks">
     <div class="row" style="margin-bottom:12px">
       <h2 style="margin:0" class="grow">Tasks</h2>
@@ -345,6 +356,32 @@ $("form").addEventListener("submit", async (ev) => {
       { method: editingId ? "PATCH" : "POST", body: JSON.stringify(body) });
     closeForm(); toast(editingId ? "Task updated" : "Task created"); await refresh();
   } catch (e) { $("form-error").textContent = e.message; }
+});
+
+// ---- import meeting action items ----------------------------------------------
+$("i-run").addEventListener("click", async () => {
+  $("import-error").textContent = ""; $("import-result").replaceChildren();
+  let pasted;
+  try { pasted = JSON.parse($("i-json").value); }
+  catch { $("import-error").textContent = "This is not valid JSON. Paste the whole result."; return; }
+  const source = pasted && pasted.result ? pasted.result : pasted;   // the audio endpoint wraps it in "result"
+  const items = Array.isArray(source) ? source : source && source.action_items;
+  if (!Array.isArray(items)) { $("import-error").textContent = "No action_items list found."; return; }
+
+  $("i-run").disabled = true;   // a second click must not send the same items again
+  try {
+    const { message, data } = await api("/tasks/from-action-items", { method: "POST",
+      body: JSON.stringify({ action_items: items, meeting_title: $("i-meeting").value.trim() || null }) });
+    const line = (text, cls) => el("div", { class: "meta" }, el("span", { class: cls || "" }, text));
+    $("import-result").replaceChildren(
+      el("div", { style: "margin-top:8px;font-weight:600" }, message),
+      ...data.created.flatMap((t) => t.warnings.map((w) => line(`${t.title}: ${w}`, "chip amber"))),
+      ...data.skipped.map((s) => line(`Skipped "${s.title}": ${s.reason}`)),
+      ...data.failed.map((f) => line(`Not created "${f.title}": ${f.reason}`, "chip red")),
+    );
+    await refresh();
+  } catch (e) { $("import-error").textContent = e.message; }
+  finally { $("i-run").disabled = false; }
 });
 
 $("new").addEventListener("click", () => openForm(null));
