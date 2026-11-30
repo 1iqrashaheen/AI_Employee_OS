@@ -1,4 +1,17 @@
+from dataclasses import dataclass
 from datetime import datetime
+
+
+@dataclass(frozen=True)
+class TaskSummary:
+    id: str
+    title: str
+    status: str
+
+    @property
+    def label(self) -> str:
+        title = "".join(char for char in self.title if char.isprintable()).strip()
+        return f"{title} [{self.status}] (ID: {self.id})"
 
 
 def prepare_task(title: str, due_date: str) -> dict[str, str]:

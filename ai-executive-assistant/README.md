@@ -35,4 +35,54 @@ TASK_MANAGER_API_URL=https://ai-employee-os-hrtf.onrender.com/api/v1 \
 
 Paste the token at the hidden prompt. The assistant checks it and displays the workspace before accepting a draft. Task rejections show the HTTP status and the backend's error code, when available.
 
-Run the local tests with `python -m unittest discover -s tests`.
+### Search customers and link tasks
+
+Use the authenticated shared backend and ask `Find customer Alex` to see matches. To create a linked task, ask `Prepare a task to follow up with customer Alex by 2026-12-28T17:00:00+05:00`. If multiple customers match, type `select customer 2` or the number next to the correct result. Review the selected customer and type `approve` to save the task. The assistant uses the signed-in workspace's customer ID from the API.
+
+Ask `Show the timeline for customer Alex` to view their recent tasks and records. If more than one customer matches, choose the customer by number. Viewing the timeline is read-only.
+
+### List and complete tasks
+
+Type `list tasks` to see the first ten tasks returned by the configured Task Manager. Type `complete task <task ID>` to preview a task by its ID. Type `approve` to mark it done or `cancel` to leave its status unchanged.
+
+### Generate a quotation PDF
+
+Start [Arayash's Quotation Generator](https://github.com/1iqrashaheen/AI_Employee_OS/tree/quotation-generator/quotation) separately on port 8002. From the assistant project folder, run:
+
+```sh
+QUOTATION_API_URL=http://127.0.0.1:8002 \
+QUOTATION_COMPANY_NAME="Example Company" \
+  .venv/bin/python main.py
+```
+
+Ask `Prepare a quotation for Alex for 25 laptops at 800 USD each with a 5% discount`. Check the customer, items, and total, then type `approve` to save the returned PDF under `quotations/`. If the assistant is also configured with a shared API URL and user token, it uses the CRM to resolve the customer and asks you to choose when multiple records match. Otherwise, use sample customer details you type for the local test.
+
+For a shared quotation deployment, use its HTTPS base URL and configure its own `QUOTATION_API_TOKEN`. The Task Manager token is scoped to the shared workspace API. The current quotation integration saves a local PDF. Shared quotation records, email delivery, and CRM activity logging are separate steps.
+
+### View reminders and progress
+
+Run [Aamna's Task Manager](https://github.com/1iqrashaheen/AI_Employee_OS/tree/aamna/task-manager/task-manager) on port 8001 and set `TASK_REMINDERS_API_URL=http://127.0.0.1:8001/api/v1` when starting the assistant. Type `task reminders` for due and overdue tasks or `task progress` for completion counts. A standalone Task Manager shows its local records. To see hosted workspace tasks, use a trusted service configured in shared-backend mode and set its authorized token via `TASK_REMINDERS_TOKEN`. These commands display current results on demand.
+
+### View a workspace sales report
+
+In hosted workspace mode, type `sales report`. The assistant reads invoice records from Hadeed's API with your user token. It applies [Fazeela's invoice rules](https://github.com/1iqrashaheen/AI_Employee_OS/tree/fazeela-reporting/ai-reporting-analytics): draft and cancelled invoices are excluded and paid and completed invoices count as paid. It reports invoiced, paid, and unpaid totals separately per currency. This is an all-time invoice summary. Any invoice stored only in a separate module will appear once that module publishes it to the shared workspace.
+
+### Run the API for Saud's dashboard
+
+```sh
+python -m pip install -r requirements-web.txt
+SSL_CERT_FILE="$(python -m certifi)" \
+ASSISTANT_SHARED_API_URL=https://ai-employee-os-hrtf.onrender.com/api/v1 \
+ASSISTANT_CORS_ORIGINS=http://localhost:3000 \
+  python -m uvicorn web_api:app --host 127.0.0.1 --port 8003
+```
+
+Set `GEMINI_API_KEY` on the assistant service. In a deployed setup, use the dashboard's exact HTTPS origin. Send requests with the same signed-in user's `Authorization: Bearer <access_token>` header used by Saud's API client.
+
+- Start a conversation with `POST /api/v1/assistant/chat` and `{"message":"sales report"}`.
+- A successful reply includes `data.session_id`, `data.revision`, `data.reply`, `data.approval_pending`, and `data.customer_selection_pending`. Send the returned session ID and revision with each follow-up, including `approve`, `cancel`, or `select customer 2`.
+- Use `GET /api/v1/assistant/chat/{session_id}` to recover the latest reply and revision if an approval response was lost. If the revision is stale, display the current draft before asking the user again.
+
+Saud can keep the dashboard's existing API URL for login, customers, and tasks. Route assistant calls to this service through a server-side proxy or use its separate URL with the same user access token. The API uses one process with in-memory conversations for integration testing. Sessions expire after an hour of inactivity and reset on restart. Terminal remains the entry point for the locally configured quotation PDF and reminders services.
+
+Install `requirements-web.txt`, then run the full test suite with `python -m unittest discover -s tests`.
