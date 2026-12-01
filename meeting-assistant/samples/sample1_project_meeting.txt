@@ -1,0 +1,8 @@
+Hamza: Good morning team. Let's review the progress of the website project.
+Zara: The design is almost complete. I will finish the final mockups by tomorrow.
+Hamza: Great. Bilal, how is the backend?
+Bilal: The login API is done. I still need to finish the payment API. I can complete it by next Tuesday.
+Hamza: Okay. We decided to launch the website on the 1st of December.
+Zara: We should also test everything before the launch.
+Hamza: Agreed. Zara, please prepare a testing checklist by Friday.
+Hamza: Bilal, please also share the API documentation with the team by end of this week.

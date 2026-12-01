@@ -1,5 +1,8 @@
 # AI Meeting Assistant
 
+Module of the **AI Employee OS** internship project.
+Owner: **Fatima Tariq**
+
 The Meeting Assistant takes a meeting transcript (text) or a short audio recording and returns:
 
 - a short **summary**
@@ -24,8 +27,11 @@ It uses the Google **Gemini API** for both speech-to-text and summarization. No 
 | REST API (FastAPI) | Done |
 | Simple web page (Streamlit) | Done |
 | Automatic retry when the AI service is busy | Done |
+| Optional participant names to help match tasks to the right person | Done |
+| Long recordings (up to 100 MB) through the Gemini Files API | Done |
+| Meeting history saved locally (`data/meetings.json`) and shown in a History tab | Done |
 | Speaker identification | Not implemented (see Limitations) |
-| Saving meetings to the database | Not implemented (needs the shared backend) |
+| Save a meeting and its action items to the shared team backend (records and tasks API) | Implemented (needs backend login settings in `.env`) |
 
 ---
 
@@ -50,6 +56,8 @@ meeting-assistant/
 ├── requirements.txt
 ├── summarize.py         (transcript -> summary, decisions, action items)
 ├── transcribe.py        (audio -> transcript text)
+├── storage.py           (saves meeting history to a local JSON file)
+├── backend_client.py    (saves meetings and tasks to the shared team backend)
 ├── main.py              (FastAPI endpoints)
 ├── ui.py                (Streamlit page)
 ├── test_run.py          (quick command-line test)
@@ -95,6 +103,8 @@ Copy `.env.example` to a new file named `.env` and fill it in:
 GEMINI_API_KEY=your_api_key_here
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
+
+The "Save to backend" button also needs these four lines in `.env` (see `.env.example`): `BACKEND_URL`, `BACKEND_EMAIL`, `BACKEND_PASSWORD` and `BACKEND_CUSTOMER_ID`. Use your own backend account, and the id of a customer that meeting records can be attached to (the backend requires a customer for every record). Never push these values to GitHub. If the backend's login path is different from `/api/v1/auth/login`, set `BACKEND_LOGIN_PATH` as well.
 
 Never push `.env` to GitHub. It is already listed in `.gitignore`.
 
@@ -145,11 +155,12 @@ Request body (JSON):
 ```json
 {
   "transcript": "Ali: Sara, please send the quotation by Friday. ...",
-  "meeting_date": "2026-11-18"
+  "meeting_date": "2026-11-18",
+  "participants": "Ali, Sara, Usman"
 }
 ```
 
-`meeting_date` is optional (format `YYYY-MM-DD`). If it is missing, today's date is used.
+`meeting_date` is optional (format `YYYY-MM-DD`). If it is missing, today's date is used. `participants` is optional; giving the names helps the AI match tasks to the right person.
 
 Response:
 
@@ -179,9 +190,9 @@ Response:
 
 ### `POST /meetings/summarize-audio`
 
-Transcribe an audio file and summarize it. Sent as `multipart/form-data` with the fields `file` (the audio) and `meeting_date` (optional).
+Transcribe an audio file and summarize it. Sent as `multipart/form-data` with the fields `file` (the audio), `meeting_date` (optional) and `participants` (optional).
 
-Supported formats: mp3, wav, m4a, aac, ogg, flac. Maximum size: about 18 MB (roughly 10 minutes).
+Supported formats: mp3, wav, m4a, aac, ogg, flac, mp4. Maximum size: 100 MB. Files over 10 MB are uploaded through the Gemini Files API.
 
 Response:
 
@@ -196,6 +207,26 @@ Response:
 }
 ```
 
+### `GET /meetings`
+
+Returns the meetings summarized so far (newest first). They are saved in `data/meetings.json` on the computer that runs the API. This file is not pushed to GitHub.
+
+### `POST /meetings/save-to-backend`
+
+Saves a summarized meeting to the shared team backend. It logs in with the account from `.env`, creates a record of type `meeting_summary` (`POST /api/v1/records`) holding the summary, decisions and action items, and optionally creates one task per action item (`POST /api/v1/tasks`).
+
+Request body (JSON):
+
+```json
+{
+  "meeting_date": "2026-11-18",
+  "result": { "summary": "...", "key_decisions": ["..."], "action_items": [{ "task": "...", "owner": "...", "deadline": "..." }] },
+  "create_tasks": true
+}
+```
+
+Response: `{"record_id": "...", "tasks_created": 2, "task_errors": []}`. Each task gets the action item as its title, the due date from the deadline, and the owner's name written in the description (the backend assigns tasks by user id, so the name is not matched to a user automatically).
+
 ### Errors
 
 | Code | Meaning |
@@ -207,8 +238,8 @@ Response:
 
 ## Integration notes for other modules
 
-- **Task Manager (Aamna):** each item in `action_items` maps to one task: `task` becomes the title, `owner` the assignee, and `deadline` the due date (both may be `null`, so the Task Manager must accept tasks without an assignee or due date).
-- **Backend (Hadeed):** a save endpoint for meetings is not connected yet. The JSON response above is the record that would be stored once the shared database API is available.
+- **Task Manager (Aamna):** each action item is sent to the shared `/api/v1/tasks` endpoint: `task` becomes the title, `deadline` the due date, and the owner's name goes into the description (owners may be `null`, so tasks can be created without one).
+- **Backend (Hadeed):** the module uses the shared backend API (not the database directly): login, then `POST /api/v1/records` with type `meeting_summary`. The meeting data is stored in the record's `data` field.
 - **Frontend (Saud):** the page can call `POST /meetings/summarize` and `POST /meetings/summarize-audio` directly. The response format is fixed.
 
 ---
@@ -220,9 +251,9 @@ Sample transcripts are in the `samples/` folder.
 | Test | Input | Expected | Result |
 |---|---|---|---|
 | Project meeting | `sample1_project_meeting.txt` | 4 action items with correct dates | Pass |
-| No owners or deadlines | `sample2_no_owners_deadlines.txt` | Owner and deadline are empty (`null`) | _fill in_ |
-| No action items | `sample3_no_action_items.txt` | Empty action item list | _fill in_ |
-| Sales meeting upload | `sample4_sales_meeting_upload_test.txt` | Correct owners and dates | _fill in_ |
+| No owners or deadlines | `sample2_no_owners_deadlines.txt` | Owner and deadline are empty (`null`) | Pass: owner and deadline were left empty, nothing was invented |
+| No action items | `sample3_no_action_items.txt` | Empty action item list | Pending |
+| Sales meeting upload | `sample4_sales_meeting_upload_test.txt` | Correct owners and dates | Pass: all 3 action items had the correct owner and date |
 | Audio recording | Short recorded meeting (about 1 minute) | Correct transcript, decisions, owners and dates | Partial: transcript, decisions and dates correct; one owner wrong because the same person read all the speaker parts |
 
 Screenshots of these tests are included as testing evidence.
@@ -232,16 +263,15 @@ Screenshots of these tests are included as testing evidence.
 ## Limitations
 
 - **No reliable speaker identification.** If speakers are not clearly addressed by name, the AI may attribute a task to the wrong person. This showed up in the audio test, where one person read every part.
-- **Short audio only.** Audio is sent in a single request, so recordings are limited to about 18 MB (around 10 minutes). Longer recordings would need to be split.
+- **Recording size limit.** Recordings are limited to 100 MB. Very long recordings can take several minutes to process.
+- **Decisions and action items can get mixed up.** When nothing was clearly decided in a meeting, the AI may list tasks under "key decisions". The prompt tries to prevent this, but it can still happen.
 - **AI output can contain mistakes.** Summaries, owners, and deadlines should be reviewed by a person before being used.
 - **Depends on an external service.** Gemini can be slow or busy, and the free tier has usage limits. The code retries a few times automatically.
 - **Language.** Works best with English. Mixed or other languages may give less accurate results.
-- **Not stored.** Meetings are not saved to a database yet.
+- **Backend saving is manual.** The local history is a separate JSON file. Saving to the shared backend happens only when the "Save to backend" button is used, and it needs a backend account and a customer id in `.env`.
+- **Owners are not linked to backend users.** The backend assigns tasks by user id, so the owner's name is written in the task description instead of setting the assignee.
 
 ## Future improvements
 
-- Speaker identification (diarization)
-- Splitting long recordings into chunks
-- Saving meetings through the shared backend and database
-- Sending action items directly to the Task Manager
-- Better handling of Urdu and mixed-language meetings
+- Speaker identification (listed in the original project description, not implemented here)
+- Matching owner names to backend users so tasks are assigned automatically

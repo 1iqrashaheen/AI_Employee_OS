@@ -1,4 +1,5 @@
 import os
+import tempfile
 import time
 
 from dotenv import load_dotenv
@@ -20,9 +21,10 @@ MIME_TYPES = {
     ".mp4": "video/mp4",
 }
 
-
-# Audio is sent inside the request, so keep files small (short meetings only)
-MAX_BYTES = 18 * 1024 * 1024  # 18 MB
+# Small files are sent inside the request. Bigger files are uploaded
+# through the Gemini Files API, which allows much longer recordings.
+INLINE_LIMIT_BYTES = 10 * 1024 * 1024   # 10 MB
+MAX_BYTES = 100 * 1024 * 1024           # 100 MB
 
 TRANSCRIBE_PROMPT = (
     "Transcribe this meeting recording word for word. "
@@ -32,22 +34,11 @@ TRANSCRIBE_PROMPT = (
 )
 
 
-def transcribe_audio(audio_bytes: bytes, filename: str) -> str:
-    ext = os.path.splitext(filename)[1].lower()
-    if ext not in MIME_TYPES:
-        raise ValueError(f"Unsupported audio type '{ext}'. Use: {', '.join(MIME_TYPES)}")
-    if len(audio_bytes) > MAX_BYTES:
-        raise ValueError("Audio file is too large. Please use a recording under 18 MB (about 10 minutes).")
-
-    audio_part = types.Part.from_bytes(data=audio_bytes, mime_type=MIME_TYPES[ext])
-
+def _generate(contents) -> str:
     last_error = None
     for attempt in range(5):  # up to 5 attempts
         try:
-            response = client.models.generate_content(
-                model=MODEL,
-                contents=[TRANSCRIBE_PROMPT, audio_part],
-            )
+            response = client.models.generate_content(model=MODEL, contents=contents)
             text = (response.text or "").strip()
             if not text:
                 raise ValueError("No speech could be transcribed from this audio.")
@@ -65,3 +56,53 @@ def transcribe_audio(audio_bytes: bytes, filename: str) -> str:
                 raise
 
     raise last_error
+
+
+def _transcribe_large(audio_bytes: bytes, ext: str) -> str:
+    """Upload a big file through the Files API, transcribe it, then delete it."""
+    tmp_path = None
+    uploaded = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
+            tmp.write(audio_bytes)
+            tmp_path = tmp.name
+
+        uploaded = client.files.upload(
+            file=tmp_path,
+            config=types.UploadFileConfig(mime_type=MIME_TYPES[ext]),
+        )
+
+        # Wait until Google has finished processing the file
+        waited = 0
+        while uploaded.state is not None and uploaded.state.name == "PROCESSING" and waited < 180:
+            time.sleep(3)
+            waited += 3
+            uploaded = client.files.get(name=uploaded.name)
+
+        if uploaded.state is not None and uploaded.state.name == "FAILED":
+            raise ValueError("The AI service could not process this audio file.")
+
+        return _generate([TRANSCRIBE_PROMPT, uploaded])
+
+    finally:
+        if uploaded is not None:
+            try:
+                client.files.delete(name=uploaded.name)
+            except Exception:
+                pass
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
+def transcribe_audio(audio_bytes: bytes, filename: str) -> str:
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in MIME_TYPES:
+        raise ValueError(f"Unsupported audio type '{ext}'. Use: {', '.join(MIME_TYPES)}")
+    if len(audio_bytes) > MAX_BYTES:
+        raise ValueError("Audio file is too large. Please use a recording under 100 MB.")
+
+    if len(audio_bytes) <= INLINE_LIMIT_BYTES:
+        audio_part = types.Part.from_bytes(data=audio_bytes, mime_type=MIME_TYPES[ext])
+        return _generate([TRANSCRIBE_PROMPT, audio_part])
+
+    return _transcribe_large(audio_bytes, ext)
