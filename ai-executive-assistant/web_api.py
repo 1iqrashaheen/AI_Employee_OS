@@ -127,6 +127,7 @@ def create_app(
                 "reply": conversation.last_reply,
                 "approval_pending": conversation.session.approval_pending,
                 "customer_selection_pending": conversation.session.customer_selection is not None,
+                "workflow_steps_remaining": len(conversation.session.remaining_steps),
             },
         }
 

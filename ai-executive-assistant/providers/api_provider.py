@@ -91,6 +91,38 @@ class TaskManager:
             pass
         raise TaskManagerError(unavailable)
 
+    def ask_documents(self, question: str) -> str:
+        unavailable = "Document Intelligence did not return a valid answer."
+        try:
+            data = self._request("POST", "/documents/ask", 200, unavailable, {"question": question})
+        except TaskManagerError as error:
+            if error.status == 404:
+                raise TaskManagerError("The configured backend has no Document Intelligence endpoint.") from error
+            raise TaskManagerError(f"Document Intelligence is unavailable (HTTP {error.status}).") from error
+        if not isinstance(data, dict):
+            raise TaskManagerError(unavailable)
+        if data.get("found") is False:
+            return "No answer was found in the available company documents."
+        answer = data.get("answer")
+        citations = data.get("citations")
+        if data.get("found") is not True or not isinstance(answer, str) or not isinstance(citations, list):
+            raise TaskManagerError(unavailable)
+
+        sources = []
+        for citation in citations[:10]:
+            if not isinstance(citation, dict) or not isinstance(citation.get("document_title"), str):
+                continue
+            title = "".join(char for char in citation["document_title"] if char.isprintable()).strip()
+            page = citation.get("page")
+            if title:
+                label = f"{title} (page {page})" if type(page) is int and page > 0 else title
+                if label not in sources:
+                    sources.append(label)
+        answer = "".join(char for char in answer if char.isprintable() or char == "\n").strip()
+        if not sources or not answer:
+            raise TaskManagerError("Document Intelligence could not provide a cited answer.")
+        return "\n".join((answer, "", "Sources", *(f"- {source}" for source in sources)))
+
     def invoice_records(self) -> list[dict]:
         unavailable = "The shared backend did not return a complete set of invoice records. Try again."
         records = []

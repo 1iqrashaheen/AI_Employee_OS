@@ -62,6 +62,8 @@ class AssistantReply:
     customer_searches: list[CustomerSearch] = field(default_factory=list)
     quotation_drafts: list[QuotationDraft] = field(default_factory=list)
     sales_report: bool = False
+    knowledge_question: str | None = None
+    steps: list["AssistantReply"] = field(default_factory=list)
 
 
 def create_gemini_client() -> genai.Client:
@@ -79,8 +81,29 @@ def text_argument(arguments: dict, name: str) -> str:
     return value
 
 
+def ask_company_knowledge(question: str) -> str:
+    """Ask a factual question about company policies, procedures or documents."""
+    question = question.strip()
+    if not 1 <= len(question) <= 1000:
+        raise ValueError("Enter a company knowledge question of up to 1,000 characters.")
+    return question
+
+
+def report_unavailable_actions(actions: str) -> str:
+    """List every requested operation the assistant cannot perform.
+
+    Use for sending email or quotations, booking calendar events, scheduling
+    conditional reminders, and tracking replies. These require separate services.
+    """
+    actions = actions.strip()
+    if not actions or len(actions) > 1000:
+        raise ValueError("Some actions are unavailable. Please ask for a supported action.")
+    return actions
+
+
 def run_suggested_function(
-    call: types.FunctionCall, *, enable_customer_tools: bool = False, enable_quotations: bool = False
+    call: types.FunctionCall, *, enable_customer_tools: bool = False, enable_quotations: bool = False,
+    enable_knowledge: bool = False,
 ) -> AssistantReply:
     arguments = call.args or {}
 
@@ -123,6 +146,16 @@ def run_suggested_function(
         draft = prepare_quotation(arguments)
         return AssistantReply(f"Quotation draft for {draft.customer}", quotation_drafts=[draft])
 
+    if enable_knowledge and call.name == "ask_company_knowledge":
+        question = ask_company_knowledge(text_argument(arguments, "question"))
+        return AssistantReply(f"Company knowledge: {question}", knowledge_question=question)
+
+    if call.name == "report_unavailable_actions":
+        actions = report_unavailable_actions(text_argument(arguments, "actions"))
+        return AssistantReply(
+            f"Unavailable actions: {actions}\nAsk separately for the supported steps you want to take."
+        )
+
     raise ValueError("I can prepare task drafts and follow-up messages.")
 
 
@@ -132,7 +165,7 @@ def ask_gemini(client: genai.Client, history: list[tuple[str, str]]) -> str:
 
 def get_assistant_reply(
     client: genai.Client, history: list[tuple[str, str]], *,
-    enable_customer_tools: bool = False, enable_quotations: bool = False,
+    enable_customer_tools: bool = False, enable_quotations: bool = False, enable_knowledge: bool = False,
 ) -> AssistantReply:
     conversation = [
         types.Content(
@@ -142,7 +175,7 @@ def get_assistant_reply(
         for speaker, message in history
     ]
 
-    tools = [prepare_task, draft_follow_up]
+    tools = [prepare_task, draft_follow_up, report_unavailable_actions]
     task_guidance = "Use prepare_task for task creation requests."
     if enable_customer_tools:
         tools.extend([find_customer, prepare_customer_task, show_customer_history, show_sales_report])
@@ -169,6 +202,13 @@ def get_assistant_reply(
             "Discount and tax arguments are in percentage points (for example 5 means 5 percent). "
             "Never claim to have generated, saved, or sent a quotation."
         )
+    knowledge_guidance = "Company document answers require a configured Document Intelligence service."
+    if enable_knowledge:
+        tools.append(ask_company_knowledge)
+        knowledge_guidance = (
+            "Use ask_company_knowledge for factual questions about this company's documents and policies. "
+            "Never invent company facts."
+        )
     config = types.GenerateContentConfig(
         tools=tools,
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
@@ -178,13 +218,24 @@ def get_assistant_reply(
             "draft details the user hasn't changed. Ask for missing details. "
             "Do not invent dates, names, or topics. Keep date wording as provided. "
             "Task creation is handled by the app after approval. "
-            f"{task_guidance} Never claim a task was created. {quotation_guidance}"
+            "For several supported actions with enough details, return one function call per action "
+            "in the user's requested order. Ask for clarification before calling any tools if an action "
+            "has missing details or depends on the result of an earlier action in a way that requires new input. "
+            "First check every requested outcome against the tools actually enabled. If the user asks "
+            "to send an email or quotation, book a meeting in a calendar, remind them based on a reply, "
+            "or track replies, call only report_unavailable_actions and list each unavailable action. "
+            "Never substitute a task for calendar booking or a message draft for monitoring replies. "
+            "A user-requested draft to be sent later is supported. For example, 'draft an email' is "
+            "a draft, 'send an email' is delivery, 'schedule a meeting' is calendar booking and "
+            "'remind me if he does not reply' is conditional monitoring. When a request mixes any "
+            "unavailable action with supported actions, still call only report_unavailable_actions. "
+            f"{task_guidance} Never claim a task was created. {quotation_guidance} {knowledge_guidance}"
         ),
     )
 
     try:
         response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
+            model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite",
             contents=conversation,
             config=config,
         )
@@ -194,25 +245,28 @@ def get_assistant_reply(
     if not response.function_calls:
         return AssistantReply(response.text or "Gemini returned no suggestion.")
 
-    replies = []
-    task_drafts = []
-    customer_searches = []
-    quotation_drafts = []
-    sales_report = False
+    unavailable_calls = [call for call in response.function_calls if call.name == "report_unavailable_actions"]
+    if unavailable_calls:
+        try:
+            return AssistantReply("\n\n".join(run_suggested_function(call).text for call in unavailable_calls))
+        except ValueError as error:
+            return AssistantReply(str(error))
+
+    # Retain each validated call in order so the session can review writes individually.
+    steps = []
     for call in response.function_calls:
         try:
-            reply = run_suggested_function(
-                call, enable_customer_tools=enable_customer_tools, enable_quotations=enable_quotations
-            )
+            steps.append(run_suggested_function(
+                call, enable_customer_tools=enable_customer_tools, enable_quotations=enable_quotations,
+                enable_knowledge=enable_knowledge,
+            ))
         except ValueError as error:
-            replies.append(str(error))
-        else:
-            replies.append(reply.text)
-            task_drafts.extend(reply.task_drafts)
-            customer_searches.extend(reply.customer_searches)
-            quotation_drafts.extend(reply.quotation_drafts)
-            sales_report = sales_report or reply.sales_report
-    return AssistantReply("\n\n".join(replies), task_drafts, customer_searches, quotation_drafts, sales_report)
+            return AssistantReply(str(error))
+    if len(steps) == 1:
+        return steps[0]
+    if len(steps) > 10:
+        return AssistantReply("Please split this request into groups of up to ten actions.")
+    return AssistantReply("\n\n".join(step.text for step in steps), steps=steps)
 
 
 def main() -> None:
