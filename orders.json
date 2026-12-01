@@ -34,7 +34,7 @@
       "name": "Midrange Mobile",
       "category": "Mobile",
       "price": 65000,
-      "stock": 14
+      "stock": 15
     },
     {
       "name": "Flagship Mobile",
@@ -46,7 +46,7 @@
       "name": "Wired Mouse",
       "category": "Mouse",
       "price": 1500,
-      "stock": 79
+      "stock": 80
     },
     {
       "name": "Wireless Mouse",
@@ -70,7 +70,7 @@
       "name": "Mechanical Keyboard",
       "category": "Keyboard",
       "price": 6500,
-      "stock": 0
+      "stock": 50
     },
     {
       "name": "Wireless Keyboard",
@@ -85,51 +85,5 @@
       "stock": 25
     }
   ],
-  "orders": [
-    {
-      "order_id": "1001",
-      "customer": "Ali",
-      "item": "Standard Laptop",
-      "qty": 1,
-      "status": "Shipped",
-      "eta": "2 days",
-      "confirmed": true
-    },
-    {
-      "order_id": "1002",
-      "customer": "Sara",
-      "item": "Wired Mouse",
-      "qty": 2,
-      "status": "Processing",
-      "eta": "5 days",
-      "confirmed": false
-    },
-    {
-      "order_id": "1003",
-      "customer": "Ahmed",
-      "item": "Headphones",
-      "qty": 1,
-      "status": "Delivered",
-      "eta": "-",
-      "confirmed": true
-    },
-    {
-      "order_id": "1004",
-      "customer": "Customer",
-      "item": "Wired Mouse",
-      "qty": 1,
-      "status": "Processing",
-      "eta": "3-5 days",
-      "confirmed": false
-    },
-    {
-      "order_id": "1005",
-      "customer": "Order Details",
-      "item": "Midrange Mobile",
-      "qty": 1,
-      "status": "Processing",
-      "eta": "3-5 days",
-      "confirmed": false
-    }
-  ]
+  "orders": []
 }
