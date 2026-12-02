@@ -7,7 +7,7 @@ from app.dependencies.db import DbSession
 from app.schemas.common import ApiResponse
 from app.schemas.crm_ai import CustomerAIRequest, CustomerAIResponse
 from app.services.customer_service import get_customer_or_404
-from app.services.crm_ai_service import generate_customer_insights
+from app.services.crm_ai_service import generate_ai_customer_insights
 
 router = APIRouter(
     prefix="/customers",
@@ -36,7 +36,7 @@ def customer_insights(
         notes=customer.notes,
     )
 
-    result = generate_customer_insights(request)
+    result = generate_ai_customer_insights(request)
 
     return ApiResponse[CustomerAIResponse](
         message="Customer insights generated successfully",
