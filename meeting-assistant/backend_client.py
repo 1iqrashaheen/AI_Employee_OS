@@ -1,5 +1,6 @@
 """Saves a summarized meeting to the shared team backend (records + tasks API)."""
 import os
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import requests
@@ -8,6 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 TIMEOUT = 90  # free hosting can take a while to wake up
+LOCAL_TZ = timezone(timedelta(hours=5))  # Pakistan time (UTC+05:00)
 
 
 class BackendError(Exception):
@@ -73,6 +75,20 @@ def _login(s: dict) -> str:
     return token
 
 
+def _deadline_to_datetime(deadline: Optional[str]) -> Optional[str]:
+    """Turn 'YYYY-MM-DD' into a timezone-aware date-time (17:00, UTC+05:00).
+
+    The backend requires a timezone in due_date, e.g. 2026-11-20T17:00:00+05:00.
+    """
+    if not deadline:
+        return None
+    try:
+        day = datetime.strptime(deadline.strip(), "%Y-%m-%d")
+    except ValueError:
+        return None  # unreadable deadline: create the task without a due date
+    return day.replace(hour=17, tzinfo=LOCAL_TZ).isoformat()
+
+
 def save_meeting_to_backend(result: dict, meeting_date: str, create_tasks: bool = True) -> dict:
     """Create a 'meeting_summary' record and (optionally) one task per action item."""
     s = _settings()
@@ -111,8 +127,9 @@ def save_meeting_to_backend(result: dict, meeting_date: str, create_tasks: bool 
         }
         if record_id:
             payload["record_id"] = record_id
-        if item.get("deadline"):
-            payload["due_date"] = f"{item['deadline']}T17:00:00"
+        due = _deadline_to_datetime(item.get("deadline"))
+        if due:
+            payload["due_date"] = due
         try:
             _request("POST", s["url"] + "/api/v1/tasks", json=payload, headers=headers)
             report["tasks_created"] += 1

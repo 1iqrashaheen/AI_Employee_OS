@@ -26,7 +26,7 @@ Optional participant names to help match tasks to the right person	Done
 Long recordings (up to 100 MB) through the Gemini Files API	Done
 Meeting history saved locally (data/meetings.json) and shown in a History tab	Done
 Speaker identification	Not implemented (see Limitations)
-Save a meeting and its action items to the shared team backend (records and tasks API)	Implemented, not yet tested against the live backend (needs backend login settings in .env)
+Save a meeting and its action items to the shared team backend (records and tasks API)	Implemented and tested on the live backend: the summary record and tasks (with and without a deadline) were saved. Tasks with a deadline first failed with HTTP 422 because the due date had no timezone; this is fixed
 Tech stack
 Python 3.9+
 Gemini API (google-genai)
@@ -48,7 +48,9 @@ meeting-assistant/
 ├── ui.py                (Streamlit page)
 ├── test_run.py          (quick command-line test)
 ├── list_models.py       (optional: list models available for your key)
-├── samples/             (sample transcripts for testing)
+├── samples/             (sample transcripts and example_output.json)
+├── screenshots/         (testing evidence)
+├── TESTING.md           (test results and testing evidence)
 └── README.md
 Setup
 1. Get a Gemini API key
@@ -184,7 +186,7 @@ json
   "create_tasks": true
 }
 
-Response: {"record_id": "...", "tasks_created": 2, "task_errors": []}. Each task gets the action item as its title, the due date from the deadline, and the owner's name written in the description (the backend assigns tasks by user id, so the name is not matched to a user automatically).
+Response: {"record_id": "...", "tasks_created": 2, "task_errors": []}. Each task gets the action item as its title, the due date from the deadline (sent as 17:00 with a timezone, for example 2026-11-20T17:00:00+05:00, because the backend requires a timezone), and the owner's name written in the description (the backend assigns tasks by user id, so the name is not matched to a user automatically).
 
 Errors
 Code	Meaning
@@ -203,9 +205,10 @@ Project meeting	sample1_project_meeting.txt	4 action items with correct dates	Pa
 No owners or deadlines	sample2_no_owners_deadlines.txt	Owner and deadline are empty (null)	Pass: owner and deadline were left empty, nothing was invented
 No action items	sample3_no_action_items.txt	Empty action item list	Pass: no action items and no key decisions were found
 Sales meeting upload	sample4_sales_meeting_upload_test.txt	Correct owners and dates	Pass: all 3 action items had the correct owner and date
-Audio recording	Short recorded meeting (about 1 minute)	Correct transcript, decisions, owners and dates	Partial: transcript, decisions and dates correct; one owner wrong because the same person read all the speaker parts
+Full launch meeting (participants entered)	Pasted transcript	4 tasks with correct owners and dates, 3 decisions, next meeting date not turned into a task	Pass
+Audio recording	Short recorded meeting (about 1 minute)	Correct transcript, decisions, owners and dates	Partial: transcript, decisions and dates were correct. One owner appeared as "Speaker 2" and one name was misheard ("Osman" instead of "Usman"), because the recording has no reliable speaker identification
 
-
+A summary of all tests, including the backend save test, is in TESTING.md. Screenshots are in the screenshots/ folder and example outputs are in samples/example_output.json.
 
 Limitations
 No reliable speaker identification. If speakers are not clearly addressed by name, the AI may attribute a task to the wrong person. This showed up in the audio test, where one person read every part.
@@ -216,6 +219,3 @@ Depends on an external service. Gemini can be slow or busy, and the free tier ha
 Language. Works best with English. Mixed or other languages may give less accurate results.
 Backend saving is manual. The local history is a separate JSON file. Saving to the shared backend happens only when the "Save to backend" button is used, and it needs a backend account and a customer id in .env.
 Owners are not linked to backend users. The backend assigns tasks by user id, so the owner's name is written in the task description instead of setting the assignee.
-Future improvements
-Speaker identification (listed in the original project description, not implemented here)
-Matching owner names to backend users so tasks are assigned automatically
