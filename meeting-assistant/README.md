@@ -205,7 +205,7 @@ Project meeting	sample1_project_meeting.txt	4 action items with correct dates	Pa
 No owners or deadlines	sample2_no_owners_deadlines.txt	Owner and deadline are empty (null)	Pass: owner and deadline were left empty, nothing was invented
 No action items	sample3_no_action_items.txt	Empty action item list	Pass: no action items and no key decisions were found
 Sales meeting upload	sample4_sales_meeting_upload_test.txt	Correct owners and dates	Pass: all 3 action items had the correct owner and date
-Full launch meeting (participants entered)	Pasted transcript	4 tasks with correct owners and dates, 3 decisions, next meeting date not turned into a task	Pass
+Full launch meeting 	Pasted transcript	4 tasks with correct owners and dates, 3 decisions, next meeting date not turned into a task	Pass
 Audio recording	Short recorded meeting (about 1 minute)	Correct transcript, decisions, owners and dates	Partial: transcript, decisions and dates were correct. One owner appeared as "Speaker 2" and one name was misheard ("Osman" instead of "Usman"), because the recording has no reliable speaker identification
 
 A summary of all tests, including the backend save test, is in TESTING.md. Screenshots are in the screenshots/ folder and example outputs are in samples/example_output.json.
