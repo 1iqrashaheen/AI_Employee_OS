@@ -80,8 +80,8 @@ export default function RegisterPage() {
         password,
       });
 
-      // Store the newly registered user and company in shared auth state.
-      setIdentity(response.user, response.company);
+      // Safely handle optional user and company values.
+      setIdentity(response.user ?? null, response.company ?? null);
 
       router.replace('/dashboard');
       router.refresh();
