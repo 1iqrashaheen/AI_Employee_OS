@@ -3,7 +3,6 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-
 import { useAuth } from './AuthProvider';
 
 const items = [
@@ -23,16 +22,13 @@ const items = [
 
 export default function Sidebar() {
   const path = usePathname();
-
   const { company, user, signOut } = useAuth();
 
   const companyName = company?.name || 'Workspace';
   const fullName = user?.full_name || 'User';
 
-  const companyInitial = companyName
-    .trim()
-    .charAt(0)
-    .toUpperCase() || 'W';
+  const companyInitial =
+    companyName.trim().charAt(0).toUpperCase() || 'W';
 
   const profileInitials =
     fullName
@@ -53,31 +49,23 @@ export default function Sidebar() {
 
   return (
     <aside className="sidebar">
-      {/* Brand */}
       <Link href="/dashboard" className="brand">
         <span className="brand-mark">✦</span>
-
         <span>
           work<span className="brand-light">pilot</span>
           <small>AI EMPLOYEE OS</small>
         </span>
       </Link>
 
-      {/* Company workspace */}
       <div className="workspace">
-        <div className="workspace-avatar">
-          {companyInitial}
-        </div>
-
+        <div className="workspace-avatar">{companyInitial}</div>
         <div>
           <b>{companyName}</b>
           <small>Business workspace</small>
         </div>
-
         <span className="chevron">⌄</span>
       </div>
 
-      {/* Navigation */}
       <div className="nav-label">WORKSPACE</div>
 
       <nav className="nav-list" aria-label="Workspace navigation">
@@ -92,7 +80,6 @@ export default function Sidebar() {
               aria-current={active ? 'page' : undefined}
             >
               <span className="nav-icon">{icon}</span>
-
               {label}
 
               {label === 'AI Assistant' && (
@@ -103,23 +90,17 @@ export default function Sidebar() {
         })}
       </nav>
 
-      {/* Bottom section */}
       <div className="sidebar-bottom">
         <div className="help-card">
           <span>✦</span>
-
           <b>Need a hand?</b>
-
           <p>
             Your AI workspace is ready to help you get things done.
           </p>
         </div>
 
-        {/* Logged-in user */}
         <div className="profile-row">
-          <div className="profile-avatar">
-            {profileInitials}
-          </div>
+          <div className="profile-avatar">{profileInitials}</div>
 
           <div className="profile-meta">
             <b>{fullName}</b>
