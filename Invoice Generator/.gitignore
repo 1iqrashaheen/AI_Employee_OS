@@ -1,0 +1,32 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables & secrets (keep .env.example)
+.env
+backend/.env
+.env.local
+.streamlit/secrets.toml
+
+# Local SQLite database & generated PDF exports (keep .gitkeep)
+*.db
+*.sqlite
+*.sqlite3
+backend/data/*.db
+backend/data/invoices_pdf/*.pdf
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

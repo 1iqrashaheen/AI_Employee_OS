@@ -1,0 +1,14 @@
+[
+    {
+        "customer_id": 1,
+        "execution_time": "2026-11-30T15:44:38.894702",
+        "status": "success",
+        "message": "Customer updated and follow-up task created."
+    },
+    {
+        "customer_id": 999,
+        "execution_time": "2026-11-30T15:44:38.895598",
+        "status": "failed",
+        "message": "Customer not found"
+    }
+]

@@ -1,0 +1,65 @@
+{
+  "note": "Real results from test runs on 2026-11-18 (meeting date 2026-11-18, a Wednesday), copied from the results shown in the web page.",
+  "examples": [
+    {
+      "input_file": "samples/sample1_project_meeting.txt",
+      "meeting_date": "2026-11-18",
+      "output": {
+        "summary": "The team reviewed the progress of the website project, noting that the design is nearly complete and the login API is done. Key timelines were discussed, including the official website launch date on December 1st. Action items were assigned to Zara and Bilal to ensure testing and documentation are completed before the launch.",
+        "key_decisions": [
+          "Launch the website on December 1st"
+        ],
+        "action_items": [
+          {
+            "task": "Finish the final mockups",
+            "owner": "Zara",
+            "deadline": "2026-11-19"
+          },
+          {
+            "task": "Finish the payment API",
+            "owner": "Bilal",
+            "deadline": "2026-11-24"
+          },
+          {
+            "task": "Prepare a testing checklist",
+            "owner": "Zara",
+            "deadline": "2026-11-20"
+          },
+          {
+            "task": "Share the API documentation with the team",
+            "owner": "Bilal",
+            "deadline": "2026-11-20"
+          }
+        ]
+      }
+    },
+    {
+      "input_file": "samples/sample4_sales_meeting_upload_test.txt",
+      "meeting_date": "2026-11-18",
+      "output": {
+        "summary": "The team reviewed the status of three open deals with Delta Foods, Nova Clinic, and Zenith Traders. Kamran will send a revised quotation to Delta Foods with a potential discount. Maria will follow up with Nova Clinic, and the Zenith Traders deal is paused pending payment. Maria also agreed to update the CRM with these notes.",
+        "key_decisions": [
+          "Offer a 3% discount to Delta Foods if they confirm this month",
+          "Pause the Zenith Traders deal until they clear their old payment"
+        ],
+        "action_items": [
+          {
+            "task": "Send the revised quotation to Delta Foods",
+            "owner": "Kamran",
+            "deadline": "2026-11-19"
+          },
+          {
+            "task": "Call Nova Clinic to check their decision",
+            "owner": "Maria",
+            "deadline": "2026-11-23"
+          },
+          {
+            "task": "Update the CRM with all meeting notes",
+            "owner": "Maria",
+            "deadline": "2026-11-19"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "store": {
+    "name": "TechMart",
+    "hours": "Mon-Sat, 10am to 8pm",
+    "return_policy": "7 days return on unused items with receipt.",
+    "delivery": "Delivery takes 2-5 working days. Free delivery above Rs. 10,000."
+  },
+  "products": [
+    {
+      "name": "Budget Laptop",
+      "category": "Laptop",
+      "price": 85000,
+      "stock": 10
+    },
+    {
+      "name": "Standard Laptop",
+      "category": "Laptop",
+      "price": 120000,
+      "stock": 12
+    },
+    {
+      "name": "Pro Laptop",
+      "category": "Laptop",
+      "price": 185000,
+      "stock": 6
+    },
+    {
+      "name": "Budget Mobile",
+      "category": "Mobile",
+      "price": 32000,
+      "stock": 20
+    },
+    {
+      "name": "Midrange Mobile",
+      "category": "Mobile",
+      "price": 65000,
+      "stock": 15
+    },
+    {
+      "name": "Flagship Mobile",
+      "category": "Mobile",
+      "price": 145000,
+      "stock": 8
+    },
+    {
+      "name": "Wired Mouse",
+      "category": "Mouse",
+      "price": 1500,
+      "stock": 80
+    },
+    {
+      "name": "Wireless Mouse",
+      "category": "Mouse",
+      "price": 2400,
+      "stock": 40
+    },
+    {
+      "name": "Gaming Mouse",
+      "category": "Mouse",
+      "price": 3800,
+      "stock": 22
+    },
+    {
+      "name": "Wired Keyboard",
+      "category": "Keyboard",
+      "price": 2200,
+      "stock": 18
+    },
+    {
+      "name": "Mechanical Keyboard",
+      "category": "Keyboard",
+      "price": 6500,
+      "stock": 50
+    },
+    {
+      "name": "Wireless Keyboard",
+      "category": "Keyboard",
+      "price": 3500,
+      "stock": 14
+    },
+    {
+      "name": "Headphones",
+      "category": "Audio",
+      "price": 6000,
+      "stock": 25
+    }
+  ],
+  "orders": []
+}
