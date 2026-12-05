@@ -33,8 +33,8 @@ export default function LoginPage() {
     try {
       const response = await login(normalizedEmail, password);
 
-      // Update the shared authentication context immediately.
-      setIdentity(response.user, response.company);
+      // Safely handle optional user and company values.
+      setIdentity(response.user ?? null, response.company ?? null);
 
       router.replace('/dashboard');
       router.refresh();
