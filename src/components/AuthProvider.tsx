@@ -3,6 +3,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -39,40 +40,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const setIdentity = (
-    currentUser: User | null,
-    currentCompany: Company | null,
-  ) => {
-    setUser(currentUser);
-    setCompany(currentCompany);
-  };
+  const setIdentity = useCallback(
+    (currentUser: User | null, currentCompany: Company | null) => {
+      setUser(currentUser);
+      setCompany(currentCompany);
+    },
+    [],
+  );
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     try {
       await logout();
     } catch (error) {
       console.error('Logout error:', error);
-      clearSession();
     } finally {
+      clearSession();
       setIdentity(null, null);
       window.location.href = '/login';
     }
-  };
+  }, [setIdentity]);
 
   useEffect(() => {
     let isMounted = true;
 
-    const restoreSession = async () => {
+    async function restoreSession() {
       try {
         const sessionValid = await initializeSession();
 
         if (!sessionValid) {
           clearSession();
-
-          if (isMounted) {
-            setIdentity(null, null);
-          }
-
           return;
         }
 
@@ -83,7 +79,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (error) {
         console.error('Session restoration failed:', error);
-
         clearSession();
 
         if (isMounted) {
@@ -94,14 +89,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLoading(false);
         }
       }
-    };
+    }
 
     void restoreSession();
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [setIdentity]);
 
   return (
     <AuthContext.Provider
@@ -118,4 +113,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export const useAuth = () => useContext(AuthContext);
+export function useAuth() {
+  return useContext(AuthContext);
+}
