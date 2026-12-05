@@ -1,0 +1,74 @@
+[
+ {
+  "id": "e01-r1",
+  "thread_id": "t01",
+  "from": "Waleed <waleed@example.com>",
+  "subject": "Re: Server down - need help ASAP",
+  "body": "Hi Sara,\n\nWe are looking at it now. Can you tell us which server it is and whether the page shows an error message?\n\nWaleed",
+  "date": "2026-11-16T09:25:00+05:00"
+ },
+ {
+  "id": "e01-r2",
+  "thread_id": "t01",
+  "from": "Sara Khan <sara.khan@brightlogistics.example>",
+  "subject": "Re: Server down - need help ASAP",
+  "body": "It is the main dashboard. The page shows \"Error 502 Bad Gateway\". It started after last night's update. Please hurry, about 40 orders are waiting.\n\nSara",
+  "date": "2026-11-16T09:40:00+05:00"
+ },
+ {
+  "id": "e01-r3",
+  "thread_id": "t01",
+  "from": "Waleed <waleed@example.com>",
+  "subject": "Re: Server down - need help ASAP",
+  "body": "Sara,\n\nWe found the cause: a failed configuration change from the update. We are rolling it back now and expect the dashboard to be back within 20 minutes.\n\nWaleed",
+  "date": "2026-11-16T10:05:00+05:00"
+ },
+ {
+  "id": "e01-r4",
+  "thread_id": "t01",
+  "from": "Sara Khan <sara.khan@brightlogistics.example>",
+  "subject": "Re: Server down - need help ASAP",
+  "body": "The dashboard is back, thank you. Please send me a short incident report by Friday so I can share it with my manager.\n\nSara",
+  "date": "2026-11-16T10:50:00+05:00"
+ },
+ {
+  "id": "e05-r1",
+  "thread_id": "t05",
+  "from": "Waleed <waleed@example.com>",
+  "subject": "Re: Complaint: wrong order delivered twice",
+  "body": "Dear Hamza,\n\nI am sorry about the mix-up with order #88214. I have asked our warehouse to send the 40 boxes of flour tomorrow, and I will call you today at 3 PM.\n\nWaleed",
+  "date": "2026-11-16T12:10:00+05:00"
+ },
+ {
+  "id": "e05-r2",
+  "thread_id": "t05",
+  "from": "Hamza Sheikh <hamza.sheikh@verdantfoods.example>",
+  "subject": "Re: Complaint: wrong order delivered twice",
+  "body": "Thank you for the call. I still need the refund for the rice by the end of this week, otherwise I will have to escalate this to my management.\n\nHamza Sheikh",
+  "date": "2026-11-16T15:40:00+05:00"
+ },
+ {
+  "id": "e16-r1",
+  "thread_id": "t16",
+  "from": "Waleed <waleed@example.com>",
+  "subject": "Re: Long project update: Q4 status and open risks",
+  "body": "Hi Imran,\n\nThanks for the update. I approve the Excel export as a paid change request. Please send me the estimate.\n\nWaleed",
+  "date": "2026-11-17T09:00:00+05:00"
+ },
+ {
+  "id": "e22-r1",
+  "thread_id": "t22",
+  "from": "Waleed <waleed@example.com>",
+  "subject": "Re: Solicitud de cotizacion",
+  "body": "Hola Carlos,\n\nRecibimos su solicitud. ¿La entrega es en el puerto o en su almacén en Karachi?\n\nWaleed",
+  "date": "2026-11-16T09:30:00+05:00"
+ },
+ {
+  "id": "e22-r2",
+  "thread_id": "t22",
+  "from": "Carlos Mendez <carlos@globaltrade.example>",
+  "subject": "Re: Solicitud de cotizacion",
+  "body": "En nuestro almacén en Karachi. También necesitamos el precio con descuento si pedimos 150 unidades.\n\nGracias, Carlos",
+  "date": "2026-11-16T11:00:00+05:00"
+ }
+]
