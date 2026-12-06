@@ -30,8 +30,8 @@ class Settings(BaseSettings):
 
     # Browser origins allowed to call the API (the frontend URLs).
     # To override in .env use JSON:  CORS_ORIGINS=["http://localhost:4200"]
-    cors_origins: list[str] = ["https://ai-employee-os-frontend.vercel.app"]
 
+    cors_origins: list[str] = ["https://ai-employee-os-frontend.vercel.app"]
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",
