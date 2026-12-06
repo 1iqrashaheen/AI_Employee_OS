@@ -47,6 +47,13 @@ const modules = [
     icon: '☷',
     tone: 'green',
   },
+  { name: 'WhatsApp', desc: 'Test customer and order conversations', href: '/dashboard/whatsapp', icon: '◌', tone: 'green' },
+  { name: 'Invoices', desc: 'Create invoices and track payments', href: '/dashboard/invoices', icon: '▤', tone: 'blue' },
+  { name: 'Quotations', desc: 'Calculate and download quotations', href: '/dashboard/quotations', icon: '▧', tone: 'violet' },
+  { name: 'Meetings', desc: 'Summarize meetings and extract tasks', href: '/dashboard/meetings', icon: '☷', tone: 'orange' },
+  { name: 'Documents', desc: 'Search documents and ask questions', href: '/dashboard/documents', icon: '▣', tone: 'blue' },
+  { name: 'Reports', desc: 'View workspace revenue and forecasts', href: '/dashboard/reports', icon: '▥', tone: 'green' },
+  { name: 'Automation', desc: 'Review tasks created by workflows', href: '/dashboard/automation', icon: '⟳', tone: 'violet' },
 ];
 
 export default function DashboardPage() {
@@ -244,18 +251,6 @@ export default function DashboardPage() {
         ))}
       </section>
 
-      {/* Backend integration notice */}
-      <div className="notice-strip">
-        <span>ⓘ</span>
-
-        <p>
-          <b>Module integration in progress.</b>{' '}
-          Customer and task management will use live backend
-          endpoints when they are available. The current dashboard
-          displays authenticated company information and the
-          backend health-check status.
-        </p>
-      </div>
     </DashboardShell>
   );
 }

@@ -84,10 +84,11 @@ def api_login(base, email, password):
         return json.load(r)["data"]["access_token"]
 
 
-def load_api():
+def load_api(token=None):
     import os
     base = os.environ.get("BACKEND_URL", "http://localhost:8000").rstrip("/")
-    token = api_login(base, os.environ["REPORTS_EMAIL"], os.environ["REPORTS_PASSWORD"])
+    if token is None:
+        token = api_login(base, os.environ["REPORTS_EMAIL"], os.environ["REPORTS_PASSWORD"])
     customers_list = _api_get_all(base, "/customers", token)
     records = _api_get_all(base, "/records", token, "&type=invoice")
     sales = invoices_to_sales(records, customers_list)

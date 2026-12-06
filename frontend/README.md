@@ -79,3 +79,24 @@ Create/use your assigned feature branch. Do not push directly to `main`. Commit 
 1. Hadeed to publish the Customers, Tasks and Records CRUD endpoints and their request/response schemas.
 2. Confirm the exact logout and password-reset/company-profile endpoint contracts if these are to be surfaced in the UI.
 3. Each AI module owner to provide their module's service/API contract before live module functionality can be connected.
+
+## Run the complete dashboard locally
+
+Start the shared backend and database using `ai-employee-os-backend/README.md`. Use a disposable workspace. Copy the frontend `.env.example` to `.env.local` and keep the frontend and standalone Python processes on loopback. Run `npm run dev -- --hostname 127.0.0.1` from `frontend/`. Add `http://127.0.0.1:3000` to the shared backend's allowed origins.
+
+Start the Python services below in separate terminals. Use each module's requirements and setup instructions. Run commands from the listed folder.
+
+| Module folder | Local command | Setting on that module |
+| --- | --- | --- |
+| `ai-executive-assistant` | `python -m uvicorn web_api:app --host 127.0.0.1 --port 8003` | `ASSISTANT_SHARED_API_URL=http://127.0.0.1:8000/api/v1` and `GEMINI_API_KEY` |
+| `task-manager` | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8001` | `TASK_BACKEND_URL=http://127.0.0.1:8000/api/v1` |
+| `document-intelligence` | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8004` | Use a test storage directory and install Tesseract for OCR |
+| `Invoice Generator/backend` | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8005` | Use a test database and PDF directory |
+| `meeting-assistant` | `python -m uvicorn main:app --host 127.0.0.1 --port 8006` | `GEMINI_API_KEY` |
+| `email-assistant/backend` | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8007` | `LLM_PROVIDER`, `LLM_API_KEY`, and a supported `LLM_MODEL` |
+| `whatsapp-assistant` | `python -m uvicorn main:app --host 127.0.0.1 --port 8008` | Optional `GEMINI_API_KEY` for AI responses in the order sandbox |
+| `ai-reporting-analytics` | `python -m flask --app app run --host 127.0.0.1 --port 8009` | `BACKEND_URL=http://127.0.0.1:8000` |
+
+Quotations and basic tasks use the shared backend. The reporting screen uses the signed-in workspace. For meetings, use **Import action items into Tasks** to write to that workspace. Automation displays recorded automation tasks. The payment simulator does not supply an endpoint for launching live workflows.
+
+Standalone email, WhatsApp, meetings, invoices, and documents are restricted to local testing because these APIs do not enforce shared workspace access. Keep `ENABLE_LOCAL_MODULES` disabled on hosted environments. Provider keys belong in their own backend settings.

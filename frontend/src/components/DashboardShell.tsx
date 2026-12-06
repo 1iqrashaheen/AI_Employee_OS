@@ -63,12 +63,6 @@ export default function DashboardShell({
           </div>
 
           <div className="top-actions">
-            <span className="status-dot" />
-
-            <span className="online-text">
-              All systems operational
-            </span>
-
             <button
               type="button"
               className="icon-button"

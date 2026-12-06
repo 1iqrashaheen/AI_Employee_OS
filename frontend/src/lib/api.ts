@@ -161,14 +161,15 @@ export async function initializeSession(): Promise<boolean> {
   return refreshSession();
 }
 
-export async function apiRequest<T>(
+async function request(
   path: string,
-  options: RequestInit = {},
-  retry = true
-): Promise<T> {
+  options: RequestInit,
+  retry: boolean,
+  binary: boolean
+): Promise<unknown> {
   const headers = new Headers(options.headers || {});
 
-  if (options.body && !headers.has("Content-Type")) {
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -176,8 +177,11 @@ export async function apiRequest<T>(
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
 
+  const url = path.startsWith("/api/modules/")
+    ? path
+    : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
   const response = await fetch(
-    `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
+    url,
     {
       ...options,
       headers,
@@ -185,6 +189,7 @@ export async function apiRequest<T>(
     }
   );
 
+  if (binary && response.ok) return response.blob();
   const body = await response.json().catch(() => ({}));
 
   if (!response.ok || body.success === false) {
@@ -194,7 +199,7 @@ export async function apiRequest<T>(
       retry &&
       (await refreshSession())
     ) {
-      return apiRequest<T>(path, options, false);
+      return request(path, options, false, binary);
     }
 
     if (
@@ -210,7 +215,9 @@ export async function apiRequest<T>(
     }
 
     const error = new Error(
-      body.message || `Request failed (${response.status})`
+      body.message || body.error || (typeof body.detail === "string" ? body.detail : null) ||
+        (Array.isArray(body.detail) ? body.detail.map((issue: { msg?: string }) => issue.msg).filter(Boolean).join("; ") : null) ||
+        `Request failed (${response.status})`
     ) as Error & {
       code?: string;
       status?: number;
@@ -226,7 +233,15 @@ export async function apiRequest<T>(
     throw error;
   }
 
-  return body as T;
+  return body;
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
+  return await request(path, options, retry, false) as T;
+}
+
+export async function apiDownload(path: string, options: RequestInit = {}): Promise<Blob> {
+  return await request(path, options, true, true) as Blob;
 }
 
 export async function login(email: string, password: string) {
