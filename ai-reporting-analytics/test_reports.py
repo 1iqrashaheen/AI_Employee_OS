@@ -62,3 +62,23 @@ def test_saved_backend_export_loads():
     assert len(sales) > 0 and len(customers) > 0 and len(expenses) == 0
     assert set(sales["status"]) <= {"paid", "unpaid"}
     assert sales["customer"].ne("Unknown").all()
+
+
+def test_summary_preserves_fractional_amounts():
+    fractional_sales = sales.assign(amount=[25.50, 35.75, 10.01])
+    fractional_expenses = expenses.assign(amount=[5.05, 12.25])
+    summary = R.summary(fractional_sales, fractional_expenses)
+    assert summary["revenue"] == 71.26
+    assert summary["expenses"] == 17.30
+    assert summary["unpaid"] == 35.75
+    assert summary["profit"] == 53.96
+
+
+def test_report_rejects_mixed_currencies(monkeypatch):
+    from app import app
+
+    mixed_sales = sales.assign(currency=["USD", "PKR", "USD"])
+    monkeypatch.setattr(R, "load", lambda: (mixed_sales, expenses, pd.DataFrame()))
+    response = app.test_client().get("/api/report")
+    assert response.status_code == 422
+    assert "multiple currencies" in response.json["error"]

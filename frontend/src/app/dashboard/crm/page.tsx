@@ -1,7 +1,9 @@
 
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { apiRequest, type ApiEnvelope } from '@/lib/api';
 
 type CustomerStatus = 'Active' | 'Inactive' | 'Lead';
 
@@ -16,7 +18,39 @@ type Customer = {
   createdAt: string;
 };
 
-const STORAGE_KEY = 'ai_employee_os_customers';
+type CustomerStage = 'lead' | 'qualified' | 'proposal' | 'negotiation' | 'won' | 'lost';
+
+type ApiCustomer = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  organization: string | null;
+  stage: CustomerStage;
+  notes: string | null;
+  created_at: string;
+};
+
+type CustomerPage = ApiEnvelope<ApiCustomer[]> & { meta: { total_pages: number } };
+
+const statusStages: Record<CustomerStatus, CustomerStage> = {
+  Active: 'won',
+  Inactive: 'lost',
+  Lead: 'lead',
+};
+
+function displayCustomer(customer: ApiCustomer): Customer {
+  return {
+    id: customer.id,
+    name: customer.name,
+    email: customer.email ?? '',
+    phone: customer.phone ?? '',
+    company: customer.organization ?? '',
+    status: customer.stage === 'lead' ? 'Lead' : customer.stage === 'lost' ? 'Inactive' : 'Active',
+    notes: customer.notes ?? '',
+    createdAt: customer.created_at,
+  };
+}
 
 const emptyForm = {
   name: '',
@@ -35,30 +69,44 @@ export default function CRMPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+    const controller = new AbortController();
 
-      if (saved) {
-        const parsed = JSON.parse(saved);
+    async function loadCustomers() {
+      try {
+        const first = await apiRequest<CustomerPage>('/customers?limit=100', {
+          signal: controller.signal,
+        });
+        const rows = [...first.data];
 
-        if (Array.isArray(parsed)) {
-          setCustomers(parsed);
+        for (let page = 2; page <= first.meta.total_pages; page++) {
+          const next = await apiRequest<CustomerPage>(`/customers?limit=100&page=${page}`, {
+            signal: controller.signal,
+          });
+          rows.push(...next.data);
+        }
+
+        if (!controller.signal.aborted) {
+          setCustomers(rows.map(displayCustomer));
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : 'Could not load customers.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setReady(true);
         }
       }
-    } catch (error) {
-      console.error('Could not load customers:', error);
-    } finally {
-      setReady(true);
     }
-  }, []);
 
-  useEffect(() => {
-    if (ready) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(customers));
-    }
-  }, [customers, ready]);
+    void loadCustomers();
+    return () => controller.abort();
+  }, []);
 
   const filteredCustomers = useMemo(() => {
     return customers.filter((customer) => {
@@ -86,12 +134,14 @@ export default function CRMPage() {
   ).length;
 
   function openAddModal() {
+    setFormError('');
     setEditingId(null);
     setForm(emptyForm);
     setShowModal(true);
   }
 
   function openEditModal(customer: Customer) {
+    setFormError('');
     setEditingId(customer.id);
     setForm({
       name: customer.name,
@@ -104,41 +154,55 @@ export default function CRMPage() {
     setShowModal(true);
   }
 
-  function saveCustomer(event: FormEvent<HTMLFormElement>) {
+  async function saveCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
 
-    const customerData: Customer = {
-      ...form,
-      id: editingId || `customer-${Date.now()}`,
-      createdAt:
-        customers.find((customer) => customer.id === editingId)?.createdAt ||
-        new Date().toISOString(),
+    const existing = customers.find((customer) => customer.id === editingId);
+    const payload = {
+      name: form.name,
+      email: form.email.trim() || null,
+      phone: form.phone.trim() || null,
+      organization: form.company.trim() || null,
+      notes: form.notes.trim() || null,
+      ...(existing?.status === form.status ? {} : { stage: statusStages[form.status] }),
     };
 
-    if (editingId) {
-      setCustomers((previous) =>
-        previous.map((customer) =>
-          customer.id === editingId ? customerData : customer,
-        ),
+    setSaving(true);
+    setFormError('');
+    try {
+      const response = await apiRequest<ApiEnvelope<ApiCustomer>>(
+        editingId ? `/customers/${editingId}` : '/customers',
+        { method: editingId ? 'PATCH' : 'POST', body: JSON.stringify(payload) },
       );
-    } else {
-      setCustomers((previous) => [customerData, ...previous]);
+      const saved = displayCustomer(response.data);
+      setCustomers((previous) =>
+        editingId
+          ? previous.map((customer) => customer.id === saved.id ? saved : customer)
+          : [saved, ...previous],
+      );
+      setShowModal(false);
+      setEditingId(null);
+      setForm(emptyForm);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Could not save the customer.');
+    } finally {
+      setSaving(false);
     }
-
-    setShowModal(false);
-    setEditingId(null);
-    setForm(emptyForm);
   }
 
-  function deleteCustomer(id: string) {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this customer?',
-    );
+  async function deleteCustomer(id: string) {
+    if (saving || !window.confirm('Are you sure you want to delete this customer?')) return;
 
-    if (confirmed) {
-      setCustomers((previous) =>
-        previous.filter((customer) => customer.id !== id),
-      );
+    setSaving(true);
+    setLoadError('');
+    try {
+      await apiRequest<ApiEnvelope<null>>(`/customers/${id}`, { method: 'DELETE' });
+      setCustomers((previous) => previous.filter((customer) => customer.id !== id));
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Could not delete the customer.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -179,7 +243,8 @@ export default function CRMPage() {
         marginBottom: '26px',
       }}>
         <div>
-          <h1 style={{ fontSize: '27px', margin: 0, fontWeight: 750 }}>
+          <Link href="/dashboard" className="text-link">← Back to workspace</Link>
+          <h1 style={{ fontSize: '27px', margin: '8px 0 0', fontWeight: 750 }}>
             CRM & Customers
           </h1>
           <p style={{ color: '#718096', marginTop: '8px' }}>
@@ -189,6 +254,7 @@ export default function CRMPage() {
 
         <button
           onClick={openAddModal}
+          disabled={!ready || saving}
           style={{
             ...buttonStyle,
             background: '#635bff',
@@ -199,6 +265,8 @@ export default function CRMPage() {
           + Add Customer
         </button>
       </div>
+
+      {loadError && <p role="alert" style={{ color: '#a12828' }}>{loadError}</p>}
 
       {/* Statistics */}
       <section style={{
@@ -390,6 +458,7 @@ export default function CRMPage() {
 
                         <button
                           onClick={() => deleteCustomer(customer.id)}
+                          disabled={saving}
                           style={{
                             ...buttonStyle,
                             background: '#fff0f0',
@@ -441,6 +510,7 @@ export default function CRMPage() {
               boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
             }}
           >
+            {formError && <p role="alert" style={{ color: '#a12828' }}>{formError}</p>}
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
@@ -454,6 +524,7 @@ export default function CRMPage() {
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
+                disabled={saving}
                 aria-label="Close dialog"
                 style={{
                   border: 'none',
@@ -485,9 +556,8 @@ export default function CRMPage() {
               </label>
 
               <label style={{ fontSize: '13px', fontWeight: 600 }}>
-                Email *
+                Email
                 <input
-                  required
                   type="email"
                   value={form.email}
                   onChange={(event) =>
@@ -575,6 +645,7 @@ export default function CRMPage() {
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
+                disabled={saving}
                 style={{
                   ...buttonStyle,
                   background: '#edf0f4',
@@ -586,6 +657,7 @@ export default function CRMPage() {
 
               <button
                 type="submit"
+                disabled={saving}
                 style={{
                   ...buttonStyle,
                   background: '#635bff',

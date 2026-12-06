@@ -88,7 +88,7 @@
 <script>
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let CUR = "Rs";
-const num = n => Math.round(n).toLocaleString();
+const num = n => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
 const fmt = n => CUR + " " + num(n);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();

@@ -134,10 +134,10 @@ def monthly(sales, expenses):
 
 
 def summary(sales, expenses):
-    revenue = int(sales["amount"].sum())
-    total_exp = int(expenses["amount"].sum())
-    unpaid = int(sales.loc[sales["status"] == "unpaid", "amount"].sum())
-    return {"revenue": revenue, "expenses": total_exp, "profit": revenue - total_exp,
+    revenue = round(float(sales["amount"].sum()), 2)
+    total_exp = round(float(expenses["amount"].sum()), 2)
+    unpaid = round(float(sales.loc[sales["status"] == "unpaid", "amount"].sum()), 2)
+    return {"revenue": revenue, "expenses": total_exp, "profit": round(revenue - total_exp, 2),
             "unpaid": unpaid, "invoices": int(len(sales)),
             "has_expenses": bool(len(expenses)),
             "margin_pct": round((revenue - total_exp) / revenue * 100, 1) if revenue else 0}

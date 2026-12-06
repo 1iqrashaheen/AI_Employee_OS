@@ -22,6 +22,10 @@ Open http://localhost:3000.
 
 Set `NEXT_PUBLIC_API_BASE_URL` in `.env.local` to the backend API base URL. The default is `http://127.0.0.1:8000/api/v1` as specified in the supplied API documentation.
 
+### Vercel deployment from the integrated repository
+
+Set the project's **Root Directory** to `frontend` and its framework to **Next.js**. The repository root has no `package.json`. Set `NEXT_PUBLIC_API_BASE_URL` to the hosted backend API base ending in `/api/v1`, then build the selected branch again.
+
 ## 3. Implemented backend integration
 
 The frontend integrates the endpoints fully described in the supplied `API_DOCUMENTATION.md`:

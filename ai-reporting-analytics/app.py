@@ -8,11 +8,18 @@ from ai_explain import explain
 app = Flask(__name__)
 
 
+class MixedCurrencyError(ValueError):
+    """A single report cannot total amounts in different currencies."""
+
+
 def _all():
     sales, expenses, customers = R.load()
     m = R.monthly(sales, expenses)
     has_sales = len(sales) > 0
-    currency = sales["currency"].mode().iloc[0] if has_sales and "currency" in sales else "Rs"
+    currencies = sales["currency"].dropna().unique() if "currency" in sales else []
+    if len(currencies) > 1:
+        raise MixedCurrencyError("The available invoices use multiple currencies. A single-currency report cannot total them.")
+    currency = currencies[0] if len(currencies) else "Rs"
     return {
         "source": {"api": "live backend API", "export": "backend data (saved copy of the API responses)", "csv": "sample CSV data"}[R.data_source()],
         "currency": "Rs" if currency == "Rs" else currency,
@@ -35,6 +42,8 @@ def home():
 def report():
     try:
         d = _all()
+    except MixedCurrencyError as e:
+        return jsonify({"error": str(e)}), 422
     except Exception as e:  # backend down, wrong login, etc.
         return jsonify({"error": f"Could not load data: {e}"}), 502
     d["explanations"] = {}
