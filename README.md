@@ -139,4 +139,4 @@ Keep real API keys in local module environments and use a test workspace for the
 
 ## 3. What the project can do
 
-AI Employee OS is an internship prototype that brings office workflows into one signed-in dashboard. Teams can manage customers and tasks, draft and review emails, chat with the Executive Assistant, create quotation and invoice PDFs, summarize meetings, turn action items into tasks, search documents, and review workspace revenue. The demo also includes a WhatsApp order sandbox and an automation activity view. The live invoice-payment trigger remains separate from the dashboard.
+AI Employee OS is a prototype that brings office workflows into one signed-in dashboard. Teams can manage customers and tasks, draft and review emails, chat with the Executive Assistant, create quotation and invoice PDFs, summarize meetings, turn action items into tasks, search documents, and review workspace revenue. The demo also includes a WhatsApp order sandbox and an automation activity view. The live invoice-payment trigger remains separate from the dashboard.
